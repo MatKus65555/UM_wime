@@ -45,6 +45,13 @@ def check_data(X, y):
     print("Liczebności klas:", klasy)
     return braki, duplikaty, klasy
 
+def describe_dev(X, dev_idx, path="results/data_stats.csv"):
+    X_dev = X.iloc[dev_idx]
+    stats = X_dev.describe().T
+    stats.to_csv(path)
+    return stats
+
+
 if __name__ == "__main__":
     X, y = load_data()
     print(X.shape, y.shape)
@@ -58,3 +65,6 @@ if __name__ == "__main__":
     splits = save_split(dev_idx, test_idx)
     print(splits.head())
     print(splits["set"].value_counts())
+
+    stats = describe_dev(X, dev_idx)
+    print(stats.round(2))
