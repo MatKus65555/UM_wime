@@ -51,6 +51,12 @@ def describe_dev(X, dev_idx, path="results/data_stats.csv"):
     stats.to_csv(path)
     return stats
 
+def correlations_dev(X, dev_idx, path="results/correlations.csv"):
+    X_dev = X.iloc[dev_idx]
+    corr = X_dev.corr()
+    corr.to_csv(path)
+    return corr
+
 
 if __name__ == "__main__":
     X, y = load_data()
@@ -68,3 +74,6 @@ if __name__ == "__main__":
 
     stats = describe_dev(X, dev_idx)
     print(stats.round(2))
+
+    corr = correlations_dev(X, dev_idx)
+    print(corr.round(2).to_string())
