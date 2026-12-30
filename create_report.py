@@ -1,5 +1,6 @@
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 
 from benchmark import load_data, make_split
 
@@ -45,9 +46,48 @@ def fig_feature_boxplots(X, y, dev_idx, path=f"{FIG_DIR}/02_boxploty_cech.png"):
     fig.savefig(path, dpi=150)
     plt.close(fig)
 
+corr = pd.read_csv("results/correlations.csv", index_col=0)
+def fig_correlation_heatmap(path_csv="results/correlations.csv",
+                            path=f"{FIG_DIR}/03_heatmapa_korelacji.png"):
+    """Wykres 3: macierz korelacji Pearsona 13 cech (development)."""
+    corr = pd.read_csv(path_csv, index_col=0)
+
+    fig, ax = plt.subplots(figsize=(9, 8))
+    obraz = ax.imshow(corr, cmap="RdBu_r", vmin=____, vmax=____)
+    ax.set_xticks(range(len(corr)), corr.columns, rotation=45, ha="right")
+    ax.set_yticks(range(len(corr)), corr.index)
+    fig.colorbar(obraz, ax=ax, label="Współczynnik korelacji Pearsona r")
+
+    for i in range(len(corr)):           # liczby w komórkach
+        for j in range(len(corr)):
+            ax.text(j, i, f"{corr.iloc[i, j]:.2f}", ha="center", va="center", fontsize=7)
+
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+def fig_correlation_heatmap(path_csv="results/correlations.csv",
+                            path=f"{FIG_DIR}/03_heatmapa_korelacji.png"):
+    """Wykres 3: macierz korelacji Pearsona 13 cech (development)."""
+    corr = pd.read_csv(path_csv, index_col=0)
+
+    fig, ax = plt.subplots(figsize=(9, 8))
+    obraz = ax.imshow(corr, cmap="RdBu_r", vmin=-1, vmax=1)
+    ax.set_xticks(range(len(corr)), corr.columns, rotation=45, ha="right")
+    ax.set_yticks(range(len(corr)), corr.index)
+    fig.colorbar(obraz, ax=ax, label="Współczynnik korelacji Pearsona r")
+
+    for i in range(len(corr)):           # liczby w komórkach
+        for j in range(len(corr)):
+            ax.text(j, i, f"{corr.iloc[i, j]:.2f}", ha="center", va="center", fontsize=7)
+
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
 
 if __name__ == "__main__":
     X, y = load_data()
     dev_idx, test_idx = make_split(X, y)
     fig_class_distribution(y, dev_idx, test_idx)
     fig_feature_boxplots(X, y, dev_idx)
+    fig_correlation_heatmap()
