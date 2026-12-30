@@ -3,6 +3,8 @@ import numpy as np
 import pandas as pd
 
 from benchmark import load_data, make_split
+from sklearn.decomposition import PCA
+from sklearn.preprocessing import StandardScaler
 
 FIG_DIR = "figures"
 
@@ -85,9 +87,31 @@ def fig_correlation_heatmap(path_csv="results/correlations.csv",
     fig.savefig(path, dpi=150)
     plt.close(fig)
 
+def fig_pca(X, y, dev_idx, path=f"{FIG_DIR}/04_pca_2d.png"):
+    """Wykres 4: PCA 2D po standaryzacji, tylko do wizualizacji (development)."""
+    X_dev = X.iloc[dev_idx]
+    y_dev = y.iloc[dev_idx]
+
+    X_std = StandardScaler().fit_transform(X_dev)   # każda cecha: średnia 0, SD 1
+    pca = PCA(n_components=2)
+    wsp = pca.fit_transform(X_std)                   # tablica 142 × 2: (PC1, PC2) każdej próbki
+    var = pca.explained_variance_ratio_ * 100        # wyjaśniona wariancja w %
+
+    fig, ax = plt.subplots(figsize=(7, 6))
+    for k in [0, 1, 2]:
+        maska = (y_dev == k).to_numpy()
+        ax.scatter(wsp[maska, 0], wsp[maska, 1], label=f"klasa {k}", alpha=0.7)
+    ax.set_xlabel(f"PC1 ({var[0]:.1f}% wariancji)")
+    ax.set_ylabel(f"PC2 ({var[1]:.1f}% wariancji)")
+    ax.legend(title="Klasa")
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
 if __name__ == "__main__":
     X, y = load_data()
     dev_idx, test_idx = make_split(X, y)
     fig_class_distribution(y, dev_idx, test_idx)
     fig_feature_boxplots(X, y, dev_idx)
     fig_correlation_heatmap()
+    fig_pca(X, y, dev_idx)
