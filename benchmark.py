@@ -1,15 +1,26 @@
-from sklearn.model_selection import RepeatedStratifiedKFold, cross_validate
+from sklearn.model_selection import RepeatedStratifiedKFold, StratifiedKFold, GridSearchCV, cross_validate
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.linear_model import LogisticRegression
+from sklearn.utils import all_estimators
 
 RANDOM_STATE = 42 # zapewnia powtarzalnosc losowania
 CV_SEED = 2026
 TEST_SIZE = 0.2 #odsiewa do zbioru testowego 20% danych żeby model był sprawdzany na innym zbiorze, takim, ktory widzi pierwszy raz
+INNER_CV_SEED = 404   # ziarno wewnętrznej CV (strojenie); wybór własny
 
 from sklearn.datasets import load_wine
 from sklearn.model_selection import train_test_split
 import pandas as pd
+
+WYKLUCZONE = {
+    "ClassifierChain": "Zadanie wieloetykietowe; Wine ma jedną etykietę.",
+    "MultiOutputClassifier": "Wiele zmiennych docelowych; Wine ma jedną.",
+    "FixedThresholdClassifier": "Próg klasyfikacji binarnej; Wine ma trzy klasy.",
+    "TunedThresholdClassifierCV": "Optymalizacja progu binarnego; Wine ma trzy klasy.",
+    "LogisticRegressionCV": "Wewnętrzny dobór C; odpowiednik Pipeline + GridSearchCV.",
+    "RidgeClassifierCV": "Wewnętrzny dobór alfa; odpowiednik Pipeline + GridSearchCV.",
+}
 
 def load_data():
     """ Wczytuje zbiór Wine. Zwraca X (cechy) i y (klasy) """
@@ -65,6 +76,24 @@ def correlations_dev(X, dev_idx, path="results/correlations.csv"):
 def make_outer_cv():
     return RepeatedStratifiedKFold(n_splits=5, n_repeats=2, random_state=CV_SEED)
 
+def make_inner_cv():
+    """Wewnętrzna CV (strojenie): 3 foldy z przemieszaniem."""
+    return StratifiedKFold(n_splits=3, shuffle=True, random_state=INNER_CV_SEED)
+
+def build_registry(path="results/registry.csv"):
+    """Rejestr wszystkich klas klasyfikatorów scikit-learn ze statusem."""
+    wiersze = []
+    for nazwa, klasa in all_estimators(type_filter="classifier"):
+        if nazwa in WYKLUCZONE:
+            wiersze.append({"klasa": nazwa, "status": "poza rankingiem",
+                            "uzasadnienie": WYKLUCZONE[nazwa]})
+        else:
+            wiersze.append({"klasa": nazwa, "status": "przetestowana",
+                            "uzasadnienie": ""})
+    rejestr = pd.DataFrame(wiersze)
+    rejestr.to_csv(path, index=False)
+    return rejestr
+
 
 if __name__ == "__main__":
     X, y = load_data()
@@ -100,3 +129,17 @@ if __name__ == "__main__":
     f1 = pd.Series(wyniki["test_score"])
     print("F1 w foldach:", f1.round(3).tolist())
     print("średnia:", round(f1.mean(), 4), " SD:", round(f1.std(), 4))
+
+    # strojenie C wewnątrz każdego zewnętrznego foldu
+    siatka = {"model__C": [0.01, 0.1, 1, 10]}
+    grid = GridSearchCV(pipe, siatka, cv=make_inner_cv(), scoring="f1_macro")
+    wyniki_t = cross_validate(grid, X_dev, y_dev, cv=cv, scoring="f1_macro",
+                              return_estimator=True)
+    f1_t = pd.Series(wyniki_t["test_score"])
+    print("F1 strojone:", f1_t.round(3).tolist())
+    print("średnia:", round(f1_t.mean(), 4), " SD:", round(f1_t.std(), 4))
+    print("wybrane C:", [g.best_params_["model__C"] for g in wyniki_t["estimator"]])
+
+    rejestr = build_registry()
+    print(len(rejestr))
+    print(rejestr["status"].value_counts())
