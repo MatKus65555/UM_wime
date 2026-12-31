@@ -1,3 +1,8 @@
+from sklearn.model_selection import RepeatedStratifiedKFold, cross_validate
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import LogisticRegression
+
 RANDOM_STATE = 42 # zapewnia powtarzalnosc losowania
 CV_SEED = 2026
 TEST_SIZE = 0.2 #odsiewa do zbioru testowego 20% danych żeby model był sprawdzany na innym zbiorze, takim, ktory widzi pierwszy raz
@@ -57,6 +62,9 @@ def correlations_dev(X, dev_idx, path="results/correlations.csv"):
     corr.to_csv(path)
     return corr
 
+def make_outer_cv():
+    return RepeatedStratifiedKFold(n_splits=5, n_repeats=2, random_state=CV_SEED)
+
 
 if __name__ == "__main__":
     X, y = load_data()
@@ -77,3 +85,18 @@ if __name__ == "__main__":
 
     corr = correlations_dev(X, dev_idx)
     print(corr.round(2).to_string())
+
+    X_dev, y_dev = X.iloc[dev_idx], y.iloc[dev_idx]
+    cv = make_outer_cv()
+
+    for nr, (tr, val) in enumerate(cv.split(X_dev, y_dev)):
+        print("fold", nr, "trening:", len(tr), "walidacja:", len(val))
+
+    pipe = Pipeline([
+        ("scaler", StandardScaler()),
+        ("model", LogisticRegression(max_iter=1000)),
+    ])
+    wyniki = cross_validate(pipe, X_dev, y_dev, cv=cv, scoring="f1_macro")
+    f1 = pd.Series(wyniki["test_score"])
+    print("F1 w foldach:", f1.round(3).tolist())
+    print("średnia:", round(f1.mean(), 4), " SD:", round(f1.std(), 4))
