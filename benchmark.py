@@ -3,6 +3,11 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.linear_model import LogisticRegression
 from sklearn.utils import all_estimators
+from sklearn.dummy import DummyClassifier
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.svm import SVC
+from sklearn.model_selection import ParameterGrid
 
 RANDOM_STATE = 42 # zapewnia powtarzalnosc losowania
 CV_SEED = 2026
@@ -80,6 +85,33 @@ def make_inner_cv():
     """Wewnętrzna CV (strojenie): 3 foldy z przemieszaniem."""
     return StratifiedKFold(n_splits=3, shuffle=True, random_state=INNER_CV_SEED)
 
+def make_pipe(model, scale):
+    """Pipeline: opcjonalnie StandardScaler, potem model."""
+    if scale:
+        return Pipeline([("scaler", StandardScaler()), ("model", model)])
+    return Pipeline([("model", model)])
+
+
+def make_configs():
+    """Konfiguracje turnieju: nazwa, estymator, preprocessing, Pipeline (bazowy), siatka."""
+    return [
+        {"name": "Dummy_most_frequent", "estimator": "DummyClassifier", "preprocessing": "brak",
+         "pipe": make_pipe(DummyClassifier(strategy="most_frequent"), scale=False),
+         "grid": {}},
+        {"name": "LogisticRegression", "estimator": "LogisticRegression", "preprocessing": "StandardScaler",
+         "pipe": make_pipe(LogisticRegression(max_iter=1000), scale=True),
+         "grid": {"model__C": [0.01, 0.1, 1, 10]}},
+        {"name": "KNN", "estimator": "KNeighborsClassifier", "preprocessing": "StandardScaler",
+         "pipe": make_pipe(KNeighborsClassifier(), scale=True),
+         "grid": {"model__n_neighbors": [3, 5, 9], "model__weights": ["uniform", "distance"]}},
+        {"name": "DecisionTree", "estimator": "DecisionTreeClassifier", "preprocessing": "brak",
+         "pipe": make_pipe(DecisionTreeClassifier(random_state=RANDOM_STATE), scale=False),
+         "grid": {"model__max_depth": [2, 4, None], "model__min_samples_leaf": [1, 3]}},
+        {"name": "SVC_rbf", "estimator": "SVC", "preprocessing": "StandardScaler",
+         "pipe": make_pipe(SVC(kernel="rbf"), scale=True),
+         "grid": {"model__C": [0.1, 1, 10], "model__gamma": ["scale", 0.01]}},
+    ]
+
 def build_registry(path="results/registry.csv"):
     """Rejestr wszystkich klas klasyfikatorów scikit-learn ze statusem."""
     wiersze = []
@@ -93,6 +125,12 @@ def build_registry(path="results/registry.csv"):
     rejestr = pd.DataFrame(wiersze)
     rejestr.to_csv(path, index=False)
     return rejestr
+
+def make_pipe(model, scale):
+    """Pipeline: opcjonalnie StandardScaler, potem model."""
+    if scale:
+        return Pipeline([("scaler", StandardScaler()), ("model", model)])
+    return Pipeline([("model", model)])
 
 
 if __name__ == "__main__":
@@ -143,3 +181,7 @@ if __name__ == "__main__":
     rejestr = build_registry()
     print(len(rejestr))
     print(rejestr["status"].value_counts())
+
+    configs = make_configs()
+    for c in configs:
+        print(c["name"], "|", c["preprocessing"], "| kandydaci:", len(ParameterGrid(c["grid"])))
